@@ -35,13 +35,19 @@ app.set('trust proxy', 1);
 // Security Middleware
 app.use(helmet()); // Set security headers
 
+const extraOrigins = (process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map(o => o.trim())
+    .filter(Boolean);
+
 const allowedOrigins = [
     'http://localhost:5173',
     'http://localhost:3000',
     'https://empire-trajes.vercel.app',
     'https://empire-trajes-finos.vercel.app',
     'https://empire-front.vercel.app',
-    'https://empiretrajesfinos.vercel.app'
+    'https://empiretrajesfinos.vercel.app',
+    ...extraOrigins
 ];
 
 app.use(cors({

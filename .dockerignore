@@ -1,0 +1,13 @@
+node_modules
+dist
+.git
+.env
+*.log
+models
+services
+scripts
+check_*.js
+debug_db.js
+client_data.json
+clients_data.json
+db_output.json
