@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import User from '../models/User';
 import Profile from '../models/Profile';
 
 export const protect = async (req: Request, res: Response, next: NextFunction) => {
@@ -16,7 +17,22 @@ export const protect = async (req: Request, res: Response, next: NextFunction) =
 
         try {
             const decoded = jwt.verify(token, process.env.JWT_SECRET!) as any;
-            (req as any).user = decoded;
+            const userId = decoded.id || decoded._id;
+            const dbUser = await User.findById(userId).select('-password');
+
+            if (!dbUser) {
+                return res.status(401).json({ message: 'Não autorizado - Usuário não encontrado' });
+            }
+
+            const profile = await Profile.findOne({ user_id: dbUser._id });
+
+            (req as any).user = {
+                id: dbUser._id.toString(),
+                _id: dbUser._id,
+                email: dbUser.email,
+                full_name: dbUser.full_name,
+                role: profile?.role || 'pending'
+            };
             next();
         } catch (error) {
             return res.status(401).json({ message: 'Não autorizado - Token inválido' });
@@ -29,7 +45,12 @@ export const protect = async (req: Request, res: Response, next: NextFunction) =
 export const authorize = (...roles: string[]) => {
     return async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const userId = (req as any).user.id;
+            const reqUser = (req as any).user;
+            if (!reqUser) {
+                return res.status(401).json({ message: 'Não autorizado' });
+            }
+
+            const userId = reqUser.id || reqUser._id;
             const profile = await Profile.findOne({ user_id: userId });
 
             if (!profile || !roles.includes(profile.role)) {

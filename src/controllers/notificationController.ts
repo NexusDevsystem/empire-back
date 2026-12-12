@@ -1,11 +1,15 @@
 import { Request, Response } from 'express';
 import Notification from '../models/Notification';
+import { syncSystemNotifications } from '../services/notificationSyncService';
 
 // Get user notifications
 export const getMyNotifications = async (req: Request, res: Response) => {
     try {
+        await syncSystemNotifications();
         const user = (req as any).user;
-        const notifications = await Notification.find({ user: user._id })
+        const userId = user?._id || user?.id;
+
+        const notifications = await Notification.find({ user: userId })
             .sort({ date: -1 })
             .limit(50);
 
@@ -15,6 +19,7 @@ export const getMyNotifications = async (req: Request, res: Response) => {
             message: n.message,
             type: n.type,
             date: n.date,
+            created_at: n.date,
             read: n.read,
             link: n.link
         }));
@@ -44,9 +49,10 @@ export const markNotificationRead = async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
         const user = (req as any).user;
+        const userId = user?._id || user?.id;
 
         const notification = await Notification.findOneAndUpdate(
-            { _id: id, user: user._id },
+            { _id: id, user: userId },
             { read: true },
             { new: true }
         );
@@ -65,8 +71,10 @@ export const markNotificationRead = async (req: Request, res: Response) => {
 export const markAllRead = async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
+        const userId = user?._id || user?.id;
+
         await Notification.updateMany(
-            { user: user._id, read: false },
+            { user: userId, read: false },
             { read: true }
         );
         res.json({ message: 'Todas as notificações marcadas como lidas' });

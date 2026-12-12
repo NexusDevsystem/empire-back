@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { getNextSequence } from '../utils/sequence';
 
 export interface IReceipt extends Document {
     number: number;
@@ -26,12 +27,16 @@ const ReceiptSchema = new Schema<IReceipt>({
     created_at: { type: Date, default: Date.now }
 });
 
-// Auto-increment number
-// Auto-increment number
+// Atomic sequential auto-increment number
 ReceiptSchema.pre('save', async function (this: IReceipt) {
-    if (this.isNew) {
-        const lastReceipt = await mongoose.model<IReceipt>('Receipt').findOne().sort({ number: -1 });
-        this.number = lastReceipt ? lastReceipt.number + 1 : 1;
+    if (this.isNew && !this.number) {
+        const lastReceipt = await mongoose
+            .model<IReceipt>('Receipt')
+            .findOne()
+            .sort({ number: -1 })
+            .select('number');
+        const floor = lastReceipt?.number || 0;
+        this.number = await getNextSequence('receipt', floor);
     }
 });
 

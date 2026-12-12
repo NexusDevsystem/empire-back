@@ -3,12 +3,12 @@ import Log from '../models/Log';
 export const logSystemAction = async (
     module: string,
     description: string,
-    user: { _id?: any; full_name?: string } | null,
+    user: { _id?: any; id?: any; full_name?: string; email?: string } | null,
     details?: any
 ) => {
     try {
-        const userName = user?.full_name || 'Sistema/Desconhecido';
-        const userId = user?._id || null;
+        const userName = user?.full_name || user?.email || 'Sistema/Desconhecido';
+        const userId = user?._id || user?.id || null;
 
         await Log.create({
             module,
@@ -19,6 +19,5 @@ export const logSystemAction = async (
         });
     } catch (error) {
         console.error('Failed to create system log:', error);
-        // Don't throw, just log the error so main flow isn't interrupted
     }
 };

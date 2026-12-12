@@ -1,10 +1,11 @@
 import express from 'express';
 import { getClients, getClient, createClient, updateClient, deleteClient } from '../controllers/clientController';
-import { protect } from '../middleware/auth';
+import { protect, authorize } from '../middleware/auth';
 
 const router = express.Router();
 
 router.use(protect);
+router.use(authorize('admin', 'gerente', 'vendedor'));
 
 router.route('/')
     .get(getClients)

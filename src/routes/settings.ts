@@ -6,10 +6,7 @@ const router = express.Router();
 
 router.use(protect);
 
-// Allow any authenticated user to view settings
-router.get('/', getSettings);
-
-// Only admin can update settings
-router.put('/', authorize('admin'), updateSettings);
+router.get('/', authorize('admin', 'gerente', 'vendedor'), getSettings);
+router.put('/', authorize('admin', 'gerente'), updateSettings);
 
 export default router;

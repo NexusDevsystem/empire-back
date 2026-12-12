@@ -20,6 +20,7 @@ import logRoutes from './routes/logs';
 
 import receiptRoutes from './routes/receipts';
 import packageRoutes from './routes/packages';
+import { syncSystemNotifications } from './services/notificationSyncService';
 
 // Load env vars
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
@@ -107,4 +108,10 @@ const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
     console.log(`🚀 Server running on port ${PORT}`);
     console.log(`📍 API: http://localhost:${PORT}/api`);
+    setTimeout(() => {
+        syncSystemNotifications(true).catch(() => {});
+    }, 5000);
+    setInterval(() => {
+        syncSystemNotifications(true).catch(() => {});
+    }, 30 * 60 * 1000);
 });

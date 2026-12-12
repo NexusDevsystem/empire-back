@@ -3,14 +3,10 @@ import Settings from '../models/Settings';
 
 export const getSettings = async (req: Request, res: Response) => {
     try {
-        // Try to find the single settings document
         let settings = await Settings.findOne();
-
-        // If not found, create default
         if (!settings) {
             settings = await Settings.create({});
         }
-
         res.json(settings);
     } catch (error: any) {
         res.status(500).json({ message: error.message });
@@ -19,13 +15,30 @@ export const getSettings = async (req: Request, res: Response) => {
 
 export const updateSettings = async (req: Request, res: Response) => {
     try {
-        const updates = req.body;
+        const { _id, __v, updated_at, ...rawUpdates } = req.body || {};
 
-        // Upsert the single settings document
+        const allowedFields = [
+            'store_name',
+            'store_cnpj',
+            'store_address',
+            'store_phone',
+            'store_email',
+            'store_instagram',
+            'monthly_goal',
+            'delay_alerts'
+        ];
+
+        const updates: Record<string, any> = {};
+        for (const key of allowedFields) {
+            if (rawUpdates[key] !== undefined) {
+                updates[key] = rawUpdates[key];
+            }
+        }
+
         const settings = await Settings.findOneAndUpdate(
             {},
             { ...updates, updated_at: new Date() },
-            { new: true, upsert: true } // Create if doesn't exist
+            { new: true, upsert: true }
         );
 
         res.json(settings);

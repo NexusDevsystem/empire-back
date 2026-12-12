@@ -4,15 +4,15 @@ import { protect, authorize } from '../middleware/auth';
 
 const router = express.Router();
 
-router.use(protect); // All routes require authentication
+router.use(protect);
 
 router.route('/')
-    .get(getItems)
+    .get(authorize('admin', 'gerente', 'vendedor'), getItems)
     .post(authorize('admin', 'gerente'), createItem);
 
 router.route('/:id')
-    .get(getItem)
-    .put(authorize('admin', 'gerente'), updateItem)
-    .delete(authorize('admin'), deleteItem);
+    .get(authorize('admin', 'gerente', 'vendedor'), getItem)
+    .put(authorize('admin', 'gerente', 'vendedor'), updateItem)
+    .delete(authorize('admin', 'gerente'), deleteItem);
 
 export default router;

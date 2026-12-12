@@ -1,8 +1,14 @@
 import express from 'express';
 import Log from '../models/Log';
 import User from '../models/User';
+import { protect, authorize } from '../middleware/auth';
 
 const router = express.Router();
+
+const escapeRegex = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+router.use(protect);
+router.use(authorize('admin', 'gerente'));
 
 // GET /api/logs
 router.get('/', async (req, res) => {
@@ -13,40 +19,36 @@ router.get('/', async (req, res) => {
 
         const { user, module, startDate, endDate, search } = req.query;
 
-        let query: any = {};
+        const query: any = {};
 
-        // Global Search (Description or User Name)
-        if (search) {
-            const searchRegex = { $regex: search, $options: 'i' };
+        if (search && typeof search === 'string') {
+            const searchRegex = { $regex: escapeRegex(search.trim()), $options: 'i' };
             query.$or = [
                 { description: searchRegex },
                 { user_name: searchRegex }
             ];
         }
 
-        // Filter by user (exact match on user_name or partial if not handled by search)
-        if (user && user !== 'Todos usuários') {
-            query.user_name = { $regex: user, $options: 'i' };
+        if (user && typeof user === 'string' && user !== 'Todos usuários') {
+            query.user_name = { $regex: escapeRegex(user.trim()), $options: 'i' };
         }
 
-        // Filter by module
         if (module && module !== 'Todos módulos') {
             query.module = module;
         }
 
-        // Filter by date range
-        if (startDate && endDate) {
-            // Need to parse DD/MM/YYYY or YYYY-MM-DD depending on what frontend sends
-            // Assuming frontend sends YYYY-MM-DD or standard ISO for easier handling
-            // But let's handle standard Date parsable strings
-            const start = new Date(startDate as string);
-            const end = new Date(endDate as string);
-
-            // Set end date to end of day
-            end.setHours(23, 59, 59, 999);
-
-            if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
-                query.timestamp = { $gte: start, $lte: end };
+        if (startDate || endDate) {
+            const timestampQuery: any = {};
+            if (startDate) {
+                const start = new Date(`${String(startDate).split('T')[0]}T00:00:00.000Z`);
+                if (!isNaN(start.getTime())) timestampQuery.$gte = start;
+            }
+            if (endDate) {
+                const end = new Date(`${String(endDate).split('T')[0]}T23:59:59.999Z`);
+                if (!isNaN(end.getTime())) timestampQuery.$lte = end;
+            }
+            if (Object.keys(timestampQuery).length > 0) {
+                query.timestamp = timestampQuery;
             }
         }
 

@@ -30,6 +30,9 @@ const TransactionSchema = new mongoose.Schema({
         enum: ['pago', 'pendente'],
         default: 'pago'
     },
+    contract_id: {
+        type: String
+    },
     created_at: {
         type: Date,
         default: Date.now

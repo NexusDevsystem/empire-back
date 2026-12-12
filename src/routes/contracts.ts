@@ -1,12 +1,15 @@
 import express from 'express';
 import { getAllContracts, createContract, updateContract, deleteContract } from '../controllers/contractController';
-import { protect } from '../middleware/auth';
+import { protect, authorize } from '../middleware/auth';
 
 const router = express.Router();
 
-router.get('/', protect, getAllContracts);
-router.post('/', protect, createContract);
-router.put('/:id', protect, updateContract);
-router.delete('/:id', protect, deleteContract);
+router.use(protect);
+router.use(authorize('admin', 'gerente', 'vendedor'));
+
+router.get('/', getAllContracts);
+router.post('/', createContract);
+router.put('/:id', updateContract);
+router.delete('/:id', deleteContract);
 
 export default router;

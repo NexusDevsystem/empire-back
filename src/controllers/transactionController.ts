@@ -2,21 +2,23 @@ import { Request, Response } from 'express';
 import Transaction from '../models/Transaction';
 import { logSystemAction } from '../utils/logger';
 
+const mapTransaction = (t: any) => ({
+    id: t._id,
+    type: t.type,
+    amount: t.amount,
+    description: t.description,
+    category: t.category,
+    date: t.date,
+    status: t.status,
+    dueDate: t.due_date,
+    contractId: t.contract_id
+});
+
 // Get all transactions
 export const getAllTransactions = async (req: Request, res: Response) => {
     try {
         const transactions = await Transaction.find().sort({ date: -1 });
-        const mapped = transactions.map(t => ({
-            id: t._id,
-            type: t.type,
-            amount: t.amount,
-            description: t.description,
-            category: t.category,
-            date: t.date,
-            status: t.status,
-            dueDate: t.due_date
-        }));
-        res.json(mapped);
+        res.json(transactions.map(mapTransaction));
     } catch (error: any) {
         res.status(500).json({ message: error.message });
     }
@@ -25,36 +27,33 @@ export const getAllTransactions = async (req: Request, res: Response) => {
 // Create transaction
 export const createTransaction = async (req: Request, res: Response) => {
     try {
-        const { type, amount, description, category, date, status, dueDate } = req.body;
+        const { type, amount, description, category, date, status, dueDate, contractId } = req.body;
+        const parsedAmount = Number(amount);
+        if (isNaN(parsedAmount)) {
+            return res.status(400).json({ message: 'Valor inválido para a transação.' });
+        }
+
         const transaction = new Transaction({
             type,
-            amount,
+            amount: parsedAmount,
             description,
             category,
             status: status || 'pago',
-            due_date: dueDate,
-            date: date || new Date()
+            due_date: dueDate || undefined,
+            date: date || new Date(),
+            contract_id: contractId || undefined
         });
         const saved = await transaction.save();
-        res.status(201).json({
-            id: saved._id,
-            type: saved.type,
-            amount: saved.amount,
-            description: saved.description,
-            category: saved.category,
-            date: saved.date,
-            status: saved.status,
-            dueDate: saved.due_date
-        });
 
-        // Log system action
         const user = (req as any).user;
-        const msgType = type === 'income' ? 'Entrada' : 'Saída';
+        const msgType = saved.type === 'income' ? 'Entrada' : 'Saída';
         await logSystemAction(
             'Financeiro',
-            `${user?.full_name || 'Usuário'} lançou uma <strong>${msgType}</strong> de <strong>R$ ${amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong> (${description})`,
+            `${user?.full_name || 'Usuário'} lançou uma <strong>${msgType}</strong> de <strong>R$ ${saved.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong> (${saved.description})`,
             user
         );
+
+        res.status(201).json(mapTransaction(saved));
     } catch (error: any) {
         res.status(400).json({ message: error.message });
     }
@@ -64,34 +63,33 @@ export const createTransaction = async (req: Request, res: Response) => {
 export const updateTransaction = async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const { status, amount, description, category, date, dueDate } = req.body;
+        const { type, status, amount, description, category, date, dueDate, contractId } = req.body;
 
         const updateData: any = {};
-        if (status) updateData.status = status;
-        if (amount !== undefined) updateData.amount = amount;
-        if (description) updateData.description = description;
-        if (category) updateData.category = category;
-        if (date) updateData.date = date;
-        if (dueDate !== undefined) updateData.due_date = dueDate;
+        if (type !== undefined) updateData.type = type;
+        if (status !== undefined) updateData.status = status;
+        if (amount !== undefined) {
+            const parsed = Number(amount);
+            if (isNaN(parsed)) {
+                return res.status(400).json({ message: 'Valor inválido.' });
+            }
+            updateData.amount = parsed;
+        }
+        if (description !== undefined) updateData.description = description;
+        if (category !== undefined) updateData.category = category;
+        if (date !== undefined) updateData.date = date;
+        if (dueDate !== undefined) updateData.due_date = dueDate || null;
+        if (contractId !== undefined) updateData.contract_id = contractId;
 
-        const updated = await Transaction.findByIdAndUpdate(id, updateData, { new: true });
+        const updated = await Transaction.findByIdAndUpdate(id, updateData, {
+            new: true,
+            runValidators: true
+        });
 
         if (!updated) {
             return res.status(404).json({ message: 'Transação não encontrada' });
         }
 
-        res.json({
-            id: updated._id,
-            type: updated.type,
-            amount: updated.amount,
-            description: updated.description,
-            category: updated.category,
-            date: updated.date,
-            status: updated.status,
-            dueDate: updated.due_date
-        });
-
-        // Log system action if status changed
         if (status) {
             const user = (req as any).user;
             await logSystemAction(
@@ -100,6 +98,8 @@ export const updateTransaction = async (req: Request, res: Response) => {
                 user
             );
         }
+
+        res.json(mapTransaction(updated));
     } catch (error: any) {
         res.status(400).json({ message: error.message });
     }
@@ -113,15 +113,15 @@ export const deleteTransaction = async (req: Request, res: Response) => {
         if (!deleted) {
             return res.status(404).json({ message: 'Transação não encontrada' });
         }
-        res.json({ message: 'Transação removida com sucesso' });
 
-        // Log system action
         const user = (req as any).user;
         await logSystemAction(
             'Financeiro',
             `${user?.full_name || 'Usuário'} removeu um lançamento de <strong>R$ ${deleted.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong> (${deleted.description})`,
             user
         );
+
+        res.json({ message: 'Transação removida com sucesso' });
     } catch (error: any) {
         res.status(500).json({ message: error.message });
     }

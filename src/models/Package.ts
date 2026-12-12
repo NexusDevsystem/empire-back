@@ -3,6 +3,9 @@ import mongoose, { Schema, Document } from 'mongoose';
 export interface IPackageItemConfig {
     category: string; // Ex: 'Paletó', 'Calça', 'Sapato'
     quantity: number;
+    unitPrice?: number;
+    itemName?: string;
+    itemId?: string;
 }
 
 export interface IPackage extends Document {
@@ -20,7 +23,10 @@ const PackageSchema = new Schema<IPackage>({
     price: { type: Number, required: true },
     items_config: [{
         category: { type: String, required: true },
-        quantity: { type: Number, required: true, default: 1 }
+        quantity: { type: Number, required: true, default: 1 },
+        unitPrice: { type: Number },
+        itemName: { type: String },
+        itemId: { type: String }
     }],
     active: { type: Boolean, default: true },
     created_at: { type: Date, default: Date.now }

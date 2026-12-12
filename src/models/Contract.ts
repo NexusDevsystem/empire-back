@@ -10,7 +10,9 @@ export interface IContract extends Document {
     event_type?: string;
     event_date?: Date;
     pickup_date?: Date;
+    start_time?: string;
     return_date?: Date;
+    end_time?: string;
     total_value: number;
     discount_amount?: number;
     status: string;
@@ -49,7 +51,9 @@ const ContractSchema = new Schema<IContract>({
     event_type: String,
     event_date: Date,
     pickup_date: Date,
+    start_time: String,
     return_date: Date,
+    end_time: String,
     total_value: { type: Number, required: true, default: 0 },
     discount_amount: { type: Number, default: 0 },
     status: { type: String, required: true, default: 'Rascunho' },

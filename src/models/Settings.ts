@@ -5,7 +5,10 @@ const settingsSchema = new mongoose.Schema({
     store_cnpj: { type: String, default: '52.377.689/0001-71' },
     store_address: { type: String, default: '' },
     store_phone: { type: String, default: '' },
+    store_email: { type: String, default: '' },
     store_instagram: { type: String, default: '@empiretrajesfinos' },
+    monthly_goal: { type: Number, default: 15000 },
+    delay_alerts: { type: Boolean, default: true },
     updated_at: { type: Date, default: Date.now }
 });
 

@@ -7,33 +7,33 @@ import Profile from '../models/Profile';
 // Register
 export const register = async (req: Request, res: Response) => {
     try {
-        const { email, password, full_name } = req.body;
+        let { email, password, full_name } = req.body;
+        email = email ? email.trim().toLowerCase() : '';
 
-        // Check if user exists
+        if (!email || !password || !full_name) {
+            return res.status(400).json({ message: 'Preencha nome, email e senha' });
+        }
+
         const existingUser = await User.findOne({ email });
         if (existingUser) {
             return res.status(400).json({ message: 'Email já cadastrado' });
         }
 
-        // Hash password
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        // Create user
         const user = await User.create({
             email,
             password: hashedPassword,
-            full_name
+            full_name: full_name.trim()
         });
 
-        // Create profile
         await Profile.create({
             user_id: user._id,
             role: 'pending'
         });
 
-        // Generate token
         const token = jwt.sign(
-            { id: user._id, email: user.email },
+            { id: user._id, _id: user._id, email: user.email, full_name: user.full_name },
             process.env.JWT_SECRET!,
             { expiresIn: '7d' }
         );
@@ -53,41 +53,33 @@ export const register = async (req: Request, res: Response) => {
 };
 
 // Login
-// Login
 export const login = async (req: Request, res: Response) => {
-    console.log(`[LOGIN ATTEMPT] Email: ${req.body.email}`);
     try {
         let { email, password } = req.body;
         email = email ? email.trim().toLowerCase() : '';
 
-        // Find user
+        if (!email || !password) {
+            return res.status(400).json({ message: 'Informe email e senha' });
+        }
+
         const user = await User.findOne({ email });
         if (!user) {
-            console.log('[LOGIN FAILED] User not found');
             return res.status(401).json({ message: 'Email ou senha incorretos' });
         }
 
-        // Check password
-        console.log('[LOGIN CHECK] Found user, comparing password...');
         const isValid = await bcrypt.compare(password, user.password);
         if (!isValid) {
-            console.log('[LOGIN FAILED] Invalid password');
             return res.status(401).json({ message: 'Email ou senha incorretos' });
         }
 
-        console.log('[LOGIN SUCCESS] Password valid, fetching profile...');
-        // Get profile
         const profile = await Profile.findOne({ user_id: user._id });
-        console.log(`[LOGIN PROFILE] Role: ${profile?.role}`);
 
-        // Generate token
         const token = jwt.sign(
-            { id: user._id, email: user.email },
+            { id: user._id, _id: user._id, email: user.email, full_name: user.full_name },
             process.env.JWT_SECRET!,
             { expiresIn: '7d' }
         );
 
-        console.log('[LOGIN] Sending response...');
         res.json({
             token,
             user: {
@@ -106,13 +98,18 @@ export const login = async (req: Request, res: Response) => {
 // Get current user
 export const getMe = async (req: Request, res: Response) => {
     try {
-        const user = await User.findById((req as any).user.id).select('-password');
-        const profile = await Profile.findOne({ user_id: (req as any).user.id });
+        const userId = (req as any).user?.id || (req as any).user?._id;
+        const user = await User.findById(userId).select('-password');
+        if (!user) {
+            return res.status(401).json({ message: 'Usuário não encontrado' });
+        }
+
+        const profile = await Profile.findOne({ user_id: user._id });
 
         res.json({
-            id: user?._id,
-            email: user?.email,
-            full_name: user?.full_name,
+            id: user._id,
+            email: user.email,
+            full_name: user.full_name,
             role: profile?.role || 'pending'
         });
     } catch (error: any) {
